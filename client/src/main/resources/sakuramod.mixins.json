@@ -1,0 +1,25 @@
+{
+	"required": true,
+	"package": "dev.sakura.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AvatarRendererMixin",
+		"BlockMixin",
+		"CameraMixin",
+		"ClientPacketListenerMixin",
+		"EntityMixin",
+		"LightmapExtractorMixin",
+		"LivingEntityRendererInvoker",
+		"LocalPlayerMixin",
+		"MinecraftAccessor",
+		"MinecraftInvoker",
+		"MinecraftMixin",
+		"MultiPlayerGameModeMixin",
+		"SectionCompilerMixin",
+		"SkyRendererMixin",
+		"StringDecomposerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,121 @@
+plugins {
+	id 'application'
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'com.google.code.gson:gson:2.15.0'
+	// Microsoft -> Xbox -> Minecraft sign-in (device code flow, token refresh, JSON persistence)
+	implementation 'net.raphimc:MinecraftAuth:5.0.2'
+}
+
+application {
+	mainClass = 'dev.sakura.launcher.Main'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+// Bundle the client mod jar so the launcher can install it into the game instance.
+def clientJar = project(':client').tasks.named('jar')
+processResources {
+	dependsOn clientJar
+	from(clientJar.map { it.archiveFile }) {
+		into 'bundled'
+		rename { 'sakuraclient.jar' }
+	}
+	def props = [version: project.version, mc: project.minecraft_version, loader: project.loader_version, fabricApi: project.fabric_api_version]
+	inputs.properties props
+	filesMatching('launcher.properties') { expand props }
+	from(rootProject.file('branding/logo.png')) { into 'icon' }
+}
+
+// Single runnable jar: java -jar SakuraLauncher.jar
+tasks.register('fatJar', Jar) {
+	group = 'build'
+	archiveBaseName = 'SakuraLauncher'
+	archiveVersion = project.version
+	manifest { attributes 'Main-Class': application.mainClass.get() }
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	from sourceSets.main.output
+	from { configurations.runtimeClasspath.collect { zipTree(it) } } {
+		exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'module-info.class'
+	}
+}
+build.dependsOn tasks.named('fatJar')
+
+// ---------------------------------------------------------------- native Windows app
+// appImage   -> build/app/Sakura Client/Sakura Client.exe  (own trimmed Java runtime, no JDK needed)
+// windowsDist -> build/dist/SakuraClient-<ver>-win64/  + .zip  (app + Install.cmd + scripts)
+
+def appName = 'Sakura Client'
+def jdkBin = file("${System.getProperty('java.home')}/bin")
+def iconFile = layout.buildDirectory.file('icon/sakura.ico')
+def appDir = layout.buildDirectory.dir('app')
+
+tasks.register('appIcon', JavaExec) {
+	group = 'distribution'
+	description = 'Renders the app icon to a multi-size .ico'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'dev.sakura.launcher.tools.IconGen'
+	jvmArgs '-Djava.awt.headless=true'
+	args iconFile.get().asFile.absolutePath
+	inputs.files(sourceSets.main.output)
+	outputs.file iconFile
+}
+
+tasks.register('appImage', Exec) {
+	group = 'distribution'
+	description = 'Builds the native Windows app folder with jpackage'
+	dependsOn 'fatJar', 'appIcon'
+	def fat = tasks.named('fatJar').flatMap { it.archiveFile }
+	def stage = layout.buildDirectory.dir('jpackage-input')
+	inputs.file fat
+	inputs.file iconFile
+	outputs.dir appDir
+	doFirst {
+		delete appDir, stage
+		copy { from fat; into stage }
+	}
+	executable new File(jdkBin, 'jpackage.exe')
+	args '--type', 'app-image',
+			'--name', appName,
+			'--app-version', project.version,
+			'--vendor', 'kindmops',
+			'--description', 'Sakura Client launcher for Minecraft',
+			'--copyright', 'kindmops',
+			'--icon', iconFile.get().asFile.absolutePath,
+			'--input', stage.get().asFile.absolutePath,
+			'--main-jar', "SakuraLauncher-${project.version}.jar",
+			'--main-class', application.mainClass.get(),
+			'--add-modules', 'java.base,java.desktop,java.net.http,java.sql,jdk.httpserver,jdk.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.accessibility,jdk.charsets',
+			'--jlink-options', '--strip-debug --no-man-pages --no-header-files',
+			'--java-options', '-Xmx384m',
+			'--dest', appDir.get().asFile.absolutePath
+}
+
+def distName = "SakuraClient-${project.version}-win64"
+def distFolder = layout.buildDirectory.dir("dist/${distName}")
+
+// Unpacked distribution: the app folder plus Install.cmd / install.ps1 / uninstall.ps1.
+tasks.register('windowsFolder', Sync) {
+	group = 'distribution'
+	dependsOn 'appImage'
+	from(appDir) { include "${appName}/**" }
+	from(rootProject.file('packaging'))
+	into distFolder
+}
+
+tasks.register('windowsDist', Zip) {
+	group = 'distribution'
+	description = 'Packages the app with its installer scripts into a shareable zip'
+	dependsOn 'windowsFolder'
+	archiveFileName = "${distName}.zip"
+	destinationDirectory = layout.buildDirectory.dir('dist')
+	from(distFolder) { into distName }
+}

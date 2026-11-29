@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "sakuraclient",
+	"version": "${version}",
+	"name": "Sakura Client",
+	"description": "Sakura Client: combat, movement, player, visuals, cosmetics and base-finding modules with a modern menu, plus a movable PvP HUD.",
+	"authors": ["kindmops"],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/sakuraclient/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.sakura.SakuraMod", "dev.sakura.client.SakuraClient"]
+	},
+	"mixins": ["sakuramod.mixins.json", "sakuraclient.mixins.json"],
+	"breaks": {
+		"sakuramod": "*"
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
