@@ -28,6 +28,8 @@ final class InstancesPage extends JPanel {
 		void mods(Instance i);
 		void openFolder(Instance i);
 		void delete(Instance i);
+		void importPack();
+		void browsePacks();
 	}
 
 	private final JPanel grid = new JPanel(new GridLayout(0, 2, 14, 14));
@@ -44,6 +46,16 @@ final class InstancesPage extends JPanel {
 		top.setOpaque(false);
 		top.setAlignmentX(Component.LEFT_ALIGNMENT);
 		top.add(add);
+		Ui.Button imp = new Ui.Button("Import modpack", Ui.Kind.GHOST, Ui.Icon.DOWNLOAD);
+		imp.setToolTipText("Create an instance from a Modrinth .mrpack or CurseForge modpack zip");
+		imp.addActionListener(e -> actions.importPack());
+		top.add(Box.createHorizontalStrut(10));
+		top.add(imp);
+		Ui.Button browsePacks = new Ui.Button("Browse modpacks", Ui.Kind.GHOST, Ui.Icon.SEARCH);
+		browsePacks.setToolTipText("Search Modrinth and CurseForge modpacks and install one as a new instance");
+		browsePacks.addActionListener(e -> actions.browsePacks());
+		top.add(Box.createHorizontalStrut(10));
+		top.add(browsePacks);
 		p.add(top);
 		p.add(Box.createVerticalStrut(18));
 		grid.setOpaque(false);

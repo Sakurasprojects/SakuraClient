@@ -5,7 +5,10 @@ A Lunar-style Minecraft client in two parts:
 - **launcher/**: a standalone Windows launcher (Java 25, Swing, pink glass UI).
   - Microsoft login (RaphiMC MinecraftAuth) and Discord login.
   - Instances for every release from 1.8 on, with Vanilla, Fabric, Quilt, Forge or NeoForge.
-  - Mod library with Modrinth and CurseForge search and a version picker. CurseForge needs your own API key in Settings.
+  - Prism-style content management for mods, resource packs and shaders from Modrinth and CurseForge:
+    a download window with details, version picker, queue, and "Review and confirm" with dependencies;
+    enable/disable, update checks, drag and drop. CurseForge needs your own API key in Settings.
+  - Modpacks: browse Modrinth/CurseForge packs or import `.mrpack` / CurseForge zips as new instances.
   - Animations, accent colors, backgrounds, a window transparency slider and a glass mode.
 - **client/**: the Fabric 26.3 mod with the in-game menu (Right Shift).
   - Modules: combat, movement, player, visuals, base finding.

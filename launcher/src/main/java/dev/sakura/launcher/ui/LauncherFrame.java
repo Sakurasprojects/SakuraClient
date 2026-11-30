@@ -81,7 +81,7 @@ public final class LauncherFrame extends JFrame {
 		home = new HomePage(() -> play(false), this::selectInstance);
 		home.appearanceChanged(settings);
 		instancesPage = new InstancesPage(instanceActions());
-		modsPage = new ModsPage(this::selectedInstance, settings);
+		modsPage = new ModsPage(this::selectedInstance, settings, packHost());
 		accountsPage = new Pages.AccountsPage(this::addMicrosoft, this::addOffline, this::selectAccount, this::removeAccount);
 		accountsPage.onDiscordConnect = this::connectDiscord;
 		accountsPage.onDiscordDisconnect = this::disconnectDiscord;
@@ -610,6 +610,102 @@ public final class LauncherFrame extends JFrame {
 		refreshInstances();
 	}
 
+	// ------------------------------------------------------------------ modpacks
+
+	private ModsPage.PackHost packHost() {
+		return new ModsPage.PackHost() {
+			@Override public void installPack(dev.sakura.launcher.mods.ModLibrary.Source source, String projectId, String versionId, String title) {
+				ProgressDialog pd = new ProgressDialog(LauncherFrame.this, "Installing " + title);
+				pd.setVisible(true);
+				pd.update("Downloading the modpack…", 0.01);
+				Thread t = new Thread(() -> {
+					try {
+						java.nio.file.Path file = dev.sakura.launcher.mods.Modpacks.download(source, projectId, versionId, settings.curseforgeApiKey);
+						ui(() -> { pd.dispose(); importPackFile(file); });
+					} catch (Exception e) {
+						Log.error("Downloading modpack " + title + " failed", e);
+						ui(() -> {
+							pd.dispose();
+							JOptionPane.showMessageDialog(LauncherFrame.this, e.getMessage(), "Couldn't download " + title, JOptionPane.ERROR_MESSAGE);
+						});
+					}
+				}, "modpack-download");
+				t.setDaemon(true);
+				t.start();
+			}
+
+			@Override public void importPackFile(java.nio.file.Path file) { LauncherFrame.this.importPackFile(file); }
+		};
+	}
+
+	/** Reads the pack, asks for a name, creates the instance and downloads everything into it. */
+	private void importPackFile(java.nio.file.Path file) {
+		dev.sakura.launcher.mods.Modpacks.Pack pack;
+		try {
+			pack = dev.sakura.launcher.mods.Modpacks.read(file);
+		} catch (Exception e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Not a modpack", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		if (pack.format() == dev.sakura.launcher.mods.Modpacks.Format.CURSEFORGE && settings.curseforgeApiKey.isBlank()) {
+			JOptionPane.showMessageDialog(this, "CurseForge modpacks need a CurseForge API key (Settings → CurseForge API key).",
+					"Import modpack", JOptionPane.WARNING_MESSAGE);
+			return;
+		}
+		String summary = (pack.name() == null ? "Modpack" : pack.name()) + (pack.version() != null ? " " + pack.version() : "")
+				+ "\nMinecraft " + pack.mcVersion() + "  ·  " + pack.loader().display + (pack.loaderVersion() != null ? " " + pack.loaderVersion() : "")
+				+ "  ·  " + pack.files() + " files\n\nInstance name:";
+		Object answer = JOptionPane.showInputDialog(this, summary, "Import modpack", JOptionPane.QUESTION_MESSAGE, null, null,
+				dev.sakura.launcher.mods.Modpacks.suggestName(pack));
+		if (answer == null) return;
+		String name = answer.toString().trim();
+		if (!Instance.validName(name)) {
+			JOptionPane.showMessageDialog(this, "Use 1 to 32 characters for the name.", "Import modpack", JOptionPane.WARNING_MESSAGE);
+			return;
+		}
+		Instance inst = new Instance();
+		inst.name = name;
+		inst.mcVersion = pack.mcVersion();
+		inst.loader = pack.loader();
+		inst.loaderVersion = pack.loaderVersion();
+		inst.created = System.currentTimeMillis();
+		inst.id = instances.newId(name);
+		instances.save(inst);
+		Log.info("Importing modpack " + file.getFileName() + " into instance " + inst.id + " (" + inst.label() + ")");
+		ProgressDialog pd = new ProgressDialog(this, "Importing " + name);
+		pd.setVisible(true);
+		Thread t = new Thread(() -> {
+			try {
+				var result = dev.sakura.launcher.mods.Modpacks.install(file, inst, settings.curseforgeApiKey, pd::update);
+				ui(() -> {
+					pd.dispose();
+					selectInstance(inst);
+					String msg = "\"" + name + "\" is ready: " + result.installed() + " files downloaded. Press Play to finish setting up "
+							+ inst.loader.display + ".";
+					if (!result.skipped().isEmpty()) {
+						msg += "\n\nThese files block downloads in other launchers. Get them from the CurseForge website and drop them on the Mods page:\n  "
+								+ String.join("\n  ", result.skipped());
+					}
+					JOptionPane.showMessageDialog(this, msg, "Modpack imported", JOptionPane.INFORMATION_MESSAGE);
+				});
+			} catch (Exception e) {
+				Log.error("Modpack import failed", e);
+				try {
+					instances.delete(inst);
+				} catch (java.io.IOException ignored) {
+					// partial folder stays; logged by the store
+				}
+				ui(() -> {
+					pd.dispose();
+					refreshInstances();
+					JOptionPane.showMessageDialog(this, e.getMessage(), "Couldn't import the modpack", JOptionPane.ERROR_MESSAGE);
+				});
+			}
+		}, "modpack-import");
+		t.setDaemon(true);
+		t.start();
+	}
+
 	private InstancesPage.Actions instanceActions() {
 		return new InstancesPage.Actions() {
 			@Override public void create() {
@@ -635,6 +731,18 @@ public final class LauncherFrame extends JFrame {
 			}
 
 			@Override public void openFolder(Instance i) { Pages.openFolder(i.gameDir()); }
+
+			@Override public void browsePacks() {
+				new DownloadDialog(LauncherFrame.this, dev.sakura.launcher.mods.ModLibrary.Kind.MODPACK, null, settings,
+						java.util.Set.of(), () -> { }, packHost()).setVisible(true);
+			}
+
+			@Override public void importPack() {
+				javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+				fc.setDialogTitle("Import modpack");
+				fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Modpacks (*.mrpack, *.zip)", "mrpack", "zip"));
+				if (fc.showOpenDialog(LauncherFrame.this) == javax.swing.JFileChooser.APPROVE_OPTION) importPackFile(fc.getSelectedFile().toPath());
+			}
 
 			@Override public void delete(Instance i) {
 				if (state != State.IDLE && i.id.equals(settings.selectedInstance)) {
