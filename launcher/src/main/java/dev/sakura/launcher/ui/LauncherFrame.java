@@ -57,7 +57,6 @@ public final class LauncherFrame extends JFrame {
 	private final Map<String, NavItem> nav = new LinkedHashMap<>();
 	private final HomePage home;
 	private final InstancesPage instancesPage;
-	private final ModsPage modsPage;
 	private final Pages.AccountsPage accountsPage;
 	private final AccountCard accountCard = new AccountCard(() -> show("accounts"));
 	private volatile State state = State.IDLE;
@@ -81,7 +80,6 @@ public final class LauncherFrame extends JFrame {
 		home = new HomePage(() -> play(false), this::selectInstance);
 		home.appearanceChanged(settings);
 		instancesPage = new InstancesPage(instanceActions());
-		modsPage = new ModsPage(this::selectedInstance, settings, packHost());
 		accountsPage = new Pages.AccountsPage(this::addMicrosoft, this::addOffline, this::selectAccount, this::removeAccount);
 		accountsPage.onDiscordConnect = this::connectDiscord;
 		accountsPage.onDiscordDisconnect = this::disconnectDiscord;
@@ -106,7 +104,6 @@ public final class LauncherFrame extends JFrame {
 		content.setOpaque(false);
 		content.add(home, "home");
 		content.add(instancesPage, "instances");
-		content.add(modsPage, "mods");
 		content.add(accountsPage, "accounts");
 		content.add(Pages.settingsPage(settings, () -> play(true),
 				() -> selectedInstance() == null ? LauncherDirs.ROOT : selectedInstance().gameDir(), this::appearanceChanged), "settings");
@@ -284,7 +281,6 @@ public final class LauncherFrame extends JFrame {
 		side.setBorder(BorderFactory.createEmptyBorder(18, 14, 14, 16));
 		addNav(side, "home", Ui.Icon.HOME, "Home");
 		addNav(side, "instances", Ui.Icon.CUBE, "Instances");
-		addNav(side, "mods", Ui.Icon.GRASS, "Mods");
 		addNav(side, "accounts", Ui.Icon.PERSON, "Accounts");
 		addNav(side, "settings", Ui.Icon.GEAR, "Settings");
 		addNav(side, "console", Ui.Icon.TERMINAL, "Console");
@@ -307,7 +303,6 @@ public final class LauncherFrame extends JFrame {
 		nav.forEach((k, b) -> b.setSelected(k.equals(key)));
 		selectedNav = nav.get(key);
 		if (selectedNav != null && selectedNav.getParent() != null) selectedNav.getParent().repaint();
-		if (key.equals("mods")) modsPage.refreshInstance();
 	}
 
 	/** CardLayout host that cross-fades and slides pages when switching. */
@@ -601,7 +596,6 @@ public final class LauncherFrame extends JFrame {
 		Instance sel = selectedInstance();
 		home.setInstances(instances.all(), sel);
 		instancesPage.refresh(instances.all(), sel == null ? "" : sel.id);
-		modsPage.refreshInstance();
 	}
 
 	private void selectInstance(Instance i) {
@@ -612,15 +606,15 @@ public final class LauncherFrame extends JFrame {
 
 	// ------------------------------------------------------------------ modpacks
 
-	private ModsPage.PackHost packHost() {
-		return new ModsPage.PackHost() {
+	private PackHost packHost() {
+		return new PackHost() {
 			@Override public void installPack(dev.sakura.launcher.mods.ModLibrary.Source source, String projectId, String versionId, String title) {
 				ProgressDialog pd = new ProgressDialog(LauncherFrame.this, "Installing " + title);
 				pd.setVisible(true);
 				pd.update("Downloading the modpack…", 0.01);
 				Thread t = new Thread(() -> {
 					try {
-						java.nio.file.Path file = dev.sakura.launcher.mods.Modpacks.download(source, projectId, versionId, settings.curseforgeApiKey);
+						java.nio.file.Path file = dev.sakura.launcher.mods.Modpacks.download(source, projectId, versionId, settings.curseforgeKey());
 						ui(() -> { pd.dispose(); importPackFile(file); });
 					} catch (Exception e) {
 						Log.error("Downloading modpack " + title + " failed", e);
@@ -647,7 +641,7 @@ public final class LauncherFrame extends JFrame {
 			JOptionPane.showMessageDialog(this, e.getMessage(), "Not a modpack", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		if (pack.format() == dev.sakura.launcher.mods.Modpacks.Format.CURSEFORGE && settings.curseforgeApiKey.isBlank()) {
+		if (pack.format() == dev.sakura.launcher.mods.Modpacks.Format.CURSEFORGE && settings.curseforgeKey().isBlank()) {
 			JOptionPane.showMessageDialog(this, "CurseForge modpacks need a CurseForge API key (Settings → CurseForge API key).",
 					"Import modpack", JOptionPane.WARNING_MESSAGE);
 			return;
@@ -676,7 +670,7 @@ public final class LauncherFrame extends JFrame {
 		pd.setVisible(true);
 		Thread t = new Thread(() -> {
 			try {
-				var result = dev.sakura.launcher.mods.Modpacks.install(file, inst, settings.curseforgeApiKey, pd::update);
+				var result = dev.sakura.launcher.mods.Modpacks.install(file, inst, settings.curseforgeKey(), pd::update);
 				ui(() -> {
 					pd.dispose();
 					selectInstance(inst);
@@ -725,9 +719,8 @@ public final class LauncherFrame extends JFrame {
 
 			@Override public void select(Instance i) { selectInstance(i); }
 
-			@Override public void mods(Instance i) {
-				selectInstance(i);
-				show("mods");
+			@Override public void edit(Instance i) {
+				new InstanceEditor(LauncherFrame.this, i, settings, packHost(), "Mods", LauncherFrame.this::refreshInstances).setVisible(true);
 			}
 
 			@Override public void openFolder(Instance i) { Pages.openFolder(i.gameDir()); }

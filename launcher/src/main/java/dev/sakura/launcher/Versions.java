@@ -10,6 +10,8 @@ public final class Versions {
 	public static final String MINECRAFT;
 	public static final String LOADER;
 	public static final String FABRIC_API;
+	/** CurseForge API key baked in at build time; empty when the build had none. */
+	public static final String CURSEFORGE_KEY;
 
 	static {
 		Properties p = new Properties();
@@ -23,6 +25,8 @@ public final class Versions {
 		MINECRAFT = require(p, "minecraft");
 		LOADER = require(p, "loader");
 		FABRIC_API = require(p, "fabricApi");
+		String cf = p.getProperty("curseforgeKey", "").trim();
+		CURSEFORGE_KEY = cf.startsWith("${") ? "" : cf;
 	}
 
 	private static String require(Properties p, String key) {

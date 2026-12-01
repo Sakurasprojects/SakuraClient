@@ -61,7 +61,7 @@ final class DownloadDialog extends JDialog {
 	private final Instance inst;
 	private final LauncherSettings settings;
 	private final Runnable onInstalled;
-	private final ModsPage.PackHost packs;
+	private final PackHost packs;
 	private final Set<String> installed;
 
 	private final Chip modrinth = new Chip("Modrinth"), curseforge = new Chip("CurseForge");
@@ -81,9 +81,9 @@ final class DownloadDialog extends JDialog {
 	private ModLibrary.Hit current;
 	private int offset, request, detailRequest;
 
-	DownloadDialog(JFrame owner, Kind kind, Instance inst, LauncherSettings settings, Set<String> installed, Runnable onInstalled,
-				   ModsPage.PackHost packs) {
-		super(owner, true);
+	DownloadDialog(java.awt.Window owner, Kind kind, Instance inst, LauncherSettings settings, Set<String> installed, Runnable onInstalled,
+				   PackHost packs) {
+		super(owner, ModalityType.APPLICATION_MODAL);
 		this.kind = kind;
 		this.inst = inst;
 		this.settings = settings;
@@ -233,7 +233,7 @@ final class DownloadDialog extends JDialog {
 			results.removeAll();
 			rows.clear();
 		}
-		if (source == ModLibrary.Source.CURSEFORGE && settings.curseforgeApiKey.isBlank()) {
+		if (source == ModLibrary.Source.CURSEFORGE && settings.curseforgeKey().isBlank()) {
 			listMessage("CurseForge needs a free API key from console.curseforge.com. Add it under Settings → CurseForge API key. Modrinth works without one.");
 			return;
 		}
@@ -246,7 +246,7 @@ final class DownloadDialog extends JDialog {
 		if (fresh) listMessage("Searching…");
 		Thread t = new Thread(() -> {
 			try {
-				List<ModLibrary.Hit> hits = ModLibrary.search(src, kind, q, so, cat, kind == Kind.MODPACK ? null : inst, settings.curseforgeApiKey, off);
+				List<ModLibrary.Hit> hits = ModLibrary.search(src, kind, q, so, cat, kind == Kind.MODPACK ? null : inst, settings.curseforgeKey(), off);
 				SwingUtilities.invokeLater(() -> {
 					if (req != request) return;
 					if (fresh) results.removeAll();
@@ -419,7 +419,7 @@ final class DownloadDialog extends JDialog {
 		int req = ++detailRequest;
 		Thread t = new Thread(() -> {
 			try {
-				ModLibrary.Details d = ModLibrary.details(h, settings.curseforgeApiKey);
+				ModLibrary.Details d = ModLibrary.details(h, settings.curseforgeKey());
 				SwingUtilities.invokeLater(() -> {
 					detailCache.put(key, d);
 					if (req == detailRequest) setBody(body, d.body().isBlank() ? "<p><i>No description.</i></p>" : d.body());
@@ -441,7 +441,7 @@ final class DownloadDialog extends JDialog {
 		String key = h.source() + ":" + h.id();
 		Thread t = new Thread(() -> {
 			try {
-				List<ModLibrary.ModVersion> versions = ModLibrary.versions(h.source(), kind, h.id(), kind == Kind.MODPACK ? null : inst, settings.curseforgeApiKey);
+				List<ModLibrary.ModVersion> versions = ModLibrary.versions(h.source(), kind, h.id(), kind == Kind.MODPACK ? null : inst, settings.curseforgeKey());
 				SwingUtilities.invokeLater(() -> {
 					JPopupMenu m = new JPopupMenu();
 					JMenuItem newest = new JMenuItem("Newest compatible");
@@ -521,7 +521,7 @@ final class DownloadDialog extends JDialog {
 	}
 
 	private void runInstall(List<Selection> picks) {
-		JFrame owner = (JFrame) getOwner();
+		java.awt.Window owner = getOwner();
 		ProgressDialog pd = new ProgressDialog(owner, "Installing " + picks.size() + " " + (picks.size() == 1 ? "item" : "items"));
 		pd.setVisible(true);
 		Thread t = new Thread(() -> {
@@ -532,7 +532,7 @@ final class DownloadDialog extends JDialog {
 				pd.update("Installing " + s.hit().title() + "…", (double) n++ / picks.size());
 				try {
 					written.addAll(ModLibrary.installVersion(s.hit().source(), kind, s.hit().id(), s.version() == null ? null : s.version().id(),
-							inst, settings.curseforgeApiKey));
+							inst, settings.curseforgeKey()));
 				} catch (Exception e) {
 					Log.warn("Installing " + s.hit().title() + " failed: " + e.getMessage());
 					failed.add(s.hit().title() + ": " + e.getMessage());
@@ -609,7 +609,7 @@ final class DownloadDialog extends JDialog {
 				for (Selection s : picks) {
 					try {
 						for (ModLibrary.Dependency d : ModLibrary.dependencies(s.hit().source(), kind, s.hit().id(),
-								s.version() == null ? null : s.version().id(), inst, settings.curseforgeApiKey)) {
+								s.version() == null ? null : s.version().id(), inst, settings.curseforgeKey())) {
 							String key = d.source() + ":" + d.projectId();
 							if (queue.containsKey(key)) continue;
 							deps.merge(key, d.title() + "  ·  needed by " + s.hit().title(), (a, b) -> a + ", " + s.hit().title());

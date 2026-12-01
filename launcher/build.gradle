@@ -21,15 +21,16 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = 'UTF-8'
 }
 
-// Bundle the client mod jar so the launcher can install it into the game instance.
-def clientJar = project(':client').tasks.named('jar')
+// The Sakura mod is not bundled: players install it from the GitHub releases like any other mod.
+// CurseForge API key for release builds (like Prism): read from the git-ignored file curseforge.key in
+// the project root, or the CURSEFORGE_API_KEY environment variable. Never committed; empty = players add their own.
+def curseforgeKey = {
+	def f = rootProject.file('curseforge.key')
+	if (f.isFile()) return f.text.trim()
+	return (System.getenv('CURSEFORGE_API_KEY') ?: '').trim()
+}()
 processResources {
-	dependsOn clientJar
-	from(clientJar.map { it.archiveFile }) {
-		into 'bundled'
-		rename { 'sakuraclient.jar' }
-	}
-	def props = [version: project.version, mc: project.minecraft_version, loader: project.loader_version, fabricApi: project.fabric_api_version]
+	def props = [version: project.version, mc: project.minecraft_version, loader: project.loader_version, fabricApi: project.fabric_api_version, cfKey: curseforgeKey]
 	inputs.properties props
 	filesMatching('launcher.properties') { expand props }
 	from(rootProject.file('branding/logo.png')) { into 'icon' }

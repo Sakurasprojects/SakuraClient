@@ -23,7 +23,7 @@ import java.util.Map;
 
 /**
  * Installs everything needed to run the pinned build: vanilla client + libraries + assets,
- * Fabric Loader, Mojang's Java runtime, Fabric API and the bundled Sakura Client mod.
+ * Fabric Loader, Mojang's Java runtime and Fabric API. Other mods (including the Sakura mod) are the player's choice.
  * Every file is SHA-1 verified (assets/runtime by size on the fast path; "repair" forces full hashing).
  */
 public final class Installer {
@@ -349,7 +349,6 @@ public final class Installer {
 	private void installMods() throws IOException {
 		Path mods = inst.modsDir();
 		Files.createDirectories(mods);
-		Path sakura = mods.resolve("sakuraclient.jar");
 		if (!inst.isFabricLike()) return; // vanilla: nothing to manage
 
 		progress.update("Installing mods", -1);
@@ -373,23 +372,6 @@ public final class Installer {
 					}
 				}
 			}
-		}
-
-		if (!inst.hasSakuraMods()) {
-			if (Files.deleteIfExists(sakura)) Log.info("Removed sakuraclient.jar: it only supports " + Versions.MINECRAFT);
-			return;
-		}
-		byte[] bundled;
-		try (InputStream in = Installer.class.getResourceAsStream("/bundled/sakuraclient.jar")) {
-			if (in == null) throw new IOException("Bundled sakuraclient.jar is missing from the launcher");
-			bundled = in.readAllBytes();
-		}
-		String want = Http.sha1(bundled);
-		if (!Files.isRegularFile(sakura) || !Http.sha1(sakura).equalsIgnoreCase(want)) {
-			Path tmp = sakura.resolveSibling("sakuraclient.jar.tmp");
-			Files.write(tmp, bundled);
-			Files.move(tmp, sakura, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			Log.info("Installed sakuraclient.jar (" + want + ")");
 		}
 	}
 

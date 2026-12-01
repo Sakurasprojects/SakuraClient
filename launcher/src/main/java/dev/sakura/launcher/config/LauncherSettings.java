@@ -23,6 +23,11 @@ public final class LauncherSettings {
 	/** CurseForge API key (from console.curseforge.com); empty = CurseForge browsing off. */
 	public String curseforgeApiKey = "";
 
+	/** The key to use: the player's own key from Settings, otherwise the one built into this release. */
+	public String curseforgeKey() {
+		return curseforgeApiKey != null && !curseforgeApiKey.isBlank() ? curseforgeApiKey : dev.sakura.launcher.Versions.CURSEFORGE_KEY;
+	}
+
 	// Appearance
 	public int accent = 0xF2A2B8;
 	/** SAKURA (pixel grove), GRADIENT, or IMAGE (backgroundImage). */

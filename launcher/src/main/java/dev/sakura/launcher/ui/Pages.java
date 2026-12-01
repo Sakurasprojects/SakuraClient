@@ -356,7 +356,9 @@ final class Pages {
 			s.save();
 		});
 		p.add(section("CurseForge API key",
-				"Needed to browse CurseForge (free key from console.curseforge.com). Modrinth works without one.", row(cf)));
+				dev.sakura.launcher.Versions.CURSEFORGE_KEY.isEmpty()
+				? "Needed to browse CurseForge (free key from console.curseforge.com). Modrinth works without one."
+				: "Optional. This launcher has a built-in key; enter your own only if you want to use it instead.", row(cf)));
 
 		Ui.Button repair = new Ui.Button("Verify & repair files", Ui.Kind.GHOST, Ui.Icon.CHECK);
 		repair.addActionListener(e -> onRepair.run());

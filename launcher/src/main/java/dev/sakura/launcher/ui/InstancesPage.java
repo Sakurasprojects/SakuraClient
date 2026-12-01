@@ -25,7 +25,7 @@ final class InstancesPage extends JPanel {
 		void create();
 		void play(Instance i);
 		void select(Instance i);
-		void mods(Instance i);
+		void edit(Instance i);
 		void openFolder(Instance i);
 		void delete(Instance i);
 		void importPack();
@@ -110,7 +110,7 @@ final class InstancesPage extends JPanel {
 		play.addActionListener(e -> actions.play(i));
 		btns.add(play);
 		if (!selected) btns.add(gap(button("Select", () -> actions.select(i))));
-		if (i.isModded()) btns.add(gap(button("Mods", () -> actions.mods(i))));
+		btns.add(gap(button("Edit", () -> actions.edit(i))));
 		btns.add(Box.createHorizontalStrut(8));
 		btns.add(Ui.iconButton(Ui.Icon.FOLDER, "Open folder", false, () -> actions.openFolder(i)));
 		btns.add(Ui.iconButton(Ui.Icon.TRASH, "Delete instance", true, () -> actions.delete(i)));

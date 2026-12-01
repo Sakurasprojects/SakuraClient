@@ -31,8 +31,8 @@ final class ProgressDialog extends JDialog {
 		}
 	};
 
-	ProgressDialog(JFrame owner, String title) {
-		super(owner, title, false);
+	ProgressDialog(java.awt.Window owner, String title) {
+		super(owner, title);
 		JPanel p = new JPanel(new BorderLayout(0, 12)) {
 			@Override
 			protected void paintComponent(Graphics g) {

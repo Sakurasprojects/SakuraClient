@@ -5,9 +5,10 @@ A Lunar-style Minecraft client in two parts:
 - **launcher/**: a standalone Windows launcher (Java 25, Swing, pink glass UI).
   - Microsoft login (RaphiMC MinecraftAuth) and Discord login.
   - Instances for every release from 1.8 on, with Vanilla, Fabric, Quilt, Forge or NeoForge.
-  - Prism-style content management for mods, resource packs and shaders from Modrinth and CurseForge:
-    a download window with details, version picker, queue, and "Review and confirm" with dependencies;
-    enable/disable, update checks, drag and drop. CurseForge needs your own API key in Settings.
+  - Prism-style "Edit instance" window (Mods, Resource Packs, Shader Packs) with a download window for
+    Modrinth and CurseForge: details, version picker, queue, "Review and confirm" with dependencies;
+    enable/disable, update checks, drag and drop.
+  - The Sakura mod is not pre-installed: download it from the Releases page and add it like any mod.
   - Modpacks: browse Modrinth/CurseForge packs or import `.mrpack` / CurseForge zips as new instances.
   - Animations, accent colors, backgrounds, a window transparency slider and a glass mode.
 - **client/**: the Fabric 26.3 mod with the in-game menu (Right Shift).
@@ -27,6 +28,9 @@ Download `SakuraClient-<version>-win64.zip` from [Releases](../../releases), unz
 $env:JAVA_HOME = "<path to a JDK 25>"
 .\gradlew build
 ```
+
+Release builds can carry a CurseForge API key: put it in a file named `curseforge.key` in the project
+root (git-ignored) or set `CURSEFORGE_API_KEY`. Without one, players enter their own key in Settings.
 
 Output: `launcher/build/libs/SakuraLauncher-<version>.jar`. It is self-contained: the libraries and the mod jar are bundled.
 

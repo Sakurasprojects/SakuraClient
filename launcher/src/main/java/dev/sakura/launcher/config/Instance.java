@@ -51,8 +51,15 @@ public final class Instance {
 	/** Fabric and Quilt share the Fabric profile format and can both use Fabric API. */
 	public boolean isFabricLike() { return loader == Loader.FABRIC || loader == Loader.QUILT; }
 
-	/** The Sakura module client is currently built for one game version on Fabric. */
-	public boolean hasSakuraMods() { return loader == Loader.FABRIC && Versions.MINECRAFT.equals(mcVersion); }
+	/** True when the player installed a Sakura client jar (sakuraclient*.jar / sakuramod*.jar) in this instance. */
+	public boolean hasSakuraMods() {
+		if (!isFabricLike() || !java.nio.file.Files.isDirectory(modsDir())) return false;
+		try (var ds = java.nio.file.Files.newDirectoryStream(modsDir(), "{sakuraclient,sakuramod}*.jar")) {
+			return ds.iterator().hasNext();
+		} catch (java.io.IOException e) {
+			return false;
+		}
+	}
 
 	/** Version id the game is launched as (loader profile id, or the vanilla id). */
 	public String profileId() {

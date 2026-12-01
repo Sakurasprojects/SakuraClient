@@ -16,3 +16,6 @@ bin/
 # OS
 .DS_Store
 Thumbs.db
+
+# CurseForge API key for release builds (never commit)
+curseforge.key

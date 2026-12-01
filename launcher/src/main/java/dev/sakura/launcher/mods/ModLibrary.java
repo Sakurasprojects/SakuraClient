@@ -174,7 +174,16 @@ public final class ModLibrary {
 				+ "&pageSize=30&index=" + offset + "&sortField=" + sort.cf + "&sortOrder=desc&searchFilter=" + enc(query));
 		if (inst != null && kind != Kind.MODPACK) url.append("&gameVersion=").append(enc(inst.mcVersion));
 		if (inst != null && kind.loaderBound()) url.append("&modLoaderType=").append(cfLoader(inst));
-		JsonObject res = cfGet(url.toString(), key);
+		JsonObject res;
+		try {
+			res = cfGet(url.toString(), key);
+		} catch (IOException e) {
+			// CurseForge only allows keyword search for approved third-party keys; other endpoints work without that.
+			if (e.getMessage() != null && e.getMessage().contains("HTTP 403"))
+				throw new IOException("This CurseForge key can't search yet: CurseForge has to approve it for third-party apps. "
+						+ "Installing modpacks and updating CurseForge mods still work. Use Modrinth to search for now.");
+			throw e;
+		}
 		List<Hit> out = new ArrayList<>();
 		for (JsonElement e : res.getAsJsonArray("data")) {
 			JsonObject m = e.getAsJsonObject();
@@ -531,7 +540,7 @@ public final class ModLibrary {
 		Path dir = kind.dir(inst);
 		List<Installed> files = installed(inst, kind);
 		Map<String, Installed> byHash = new LinkedHashMap<>();
-		for (Installed m : files) if (m.enabled() && !isManaged(m)) byHash.put(Http.sha1(m.file()), m);
+		for (Installed m : files) if (m.enabled()) byHash.put(Http.sha1(m.file()), m);
 		List<Update> out = new ArrayList<>();
 		if (byHash.isEmpty()) return out;
 		Map<String, Entry> index = readIndex(dir);
@@ -597,10 +606,6 @@ public final class ModLibrary {
 
 	public static List<String> applyUpdate(Instance inst, Kind kind, Update u, String cfKey) throws IOException {
 		return installVersion(u.source(), kind, u.projectId(), u.versionId(), inst, cfKey);
-	}
-
-	private static boolean isManaged(Installed m) {
-		return m.baseName().equals("sakuraclient.jar");
 	}
 
 	private static void fillTitles(Map<String, Entry> index, Set<String> projects) {
